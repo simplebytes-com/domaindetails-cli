@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add bulk registration checks, marketplace price comparison by currency and read-only account monitoring commands.
+
 - Add a rendered Cyclist.com historical-domain analysis report with timeline, development assessment, historical contacts, evidence links, and methodology caveats.
 - Add a dependency-free local Wayback Machine domain-history sample that detects major historical changes, estimates the last developed capture, and extracts evidence-linked historical contact details.
 - Decode raw archived gzip responses, exclude query-string variants from homepage sampling, and recognize historical frameset forwarding pages.

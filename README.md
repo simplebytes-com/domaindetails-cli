@@ -190,3 +190,19 @@ MIT License - see [LICENSE](LICENSE) for details.
 - **Documentation**: [domaindetails.com/kb/cli](https://domaindetails.com/kb/cli)
 - **Docker Hub**: [hub.docker.com/r/domaindetails/cli](https://hub.docker.com/r/domaindetails/cli)
 - **WHOIS Parser**: [npmjs.com/package/@domaindetails/whois-parser](https://www.npmjs.com/package/@domaindetails/whois-parser)
+
+## Domain research
+
+```sh
+domaindetails availability example.com example.org --json
+domaindetails marketplace example.com
+domaindetails monitored
+domaindetails changes 42
+domaindetails prices 42
+```
+
+`availability` (alias `bulk`) checks one to ten unique names sequentially. JSON output uses null for failed lookups. A missing registration does not guarantee registrability.
+
+`marketplace` sends the selected name to the public Domain Details MCP service. It reports incomplete coverage and groups fixed prices by currency. Bids and offers remain in the listings.
+
+`monitored`, `changes` and `prices` require a Domain Details session bearer token in the environment variable `DOMAINDETAILS_TOKEN`. Use a trusted local shell and avoid passing tokens in command arguments. The last two commands take a numeric ID from `monitored`. They return up to 50 changes or 100 marketplace observations. These commands produce formatted JSON by default and compact JSON with `--json`.
