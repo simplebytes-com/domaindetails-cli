@@ -9,3 +9,7 @@
 - Decode Cloudflare-protected email addresses embedded in archived contact pages.
 - Distinguish sponsored domain directories and exposed server diagnostics from developed websites, and retain contact evidence from historical parked and forwarding phases.
 - Reject bare numeric IDs, dates, IP addresses, and coordinate-like values from historical phone extraction.
+
+## 2026-12-12
+
+- Honor WHOIS availability and reject inconclusive responses.

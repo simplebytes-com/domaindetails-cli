@@ -39,6 +39,7 @@ type APIResponse struct {
 
 // APIParsedData represents the parsed WHOIS data from the API
 type APIParsedData struct {
+	IsAvailable    *bool    `json:"isAvailable"`
 	DomainName     string   `json:"domainName"`
 	Registrar      string   `json:"registrar"`
 	Registrant     string   `json:"registrant"`
@@ -123,6 +124,9 @@ func (c *Client) Lookup(domain string) (*types.LookupResult, error) {
 	}
 
 	// Convert to common result format
+	if apiResp.ParsedData == nil || (apiResp.ParsedData.IsAvailable == nil && apiResp.ParsedData.DomainName == "" && apiResp.ParsedData.Registrar == "") {
+		return nil, fmt.Errorf("WHOIS availability unknown for %s", domain)
+	}
 	result := c.convertToResult(domain, &apiResp)
 
 	return result, nil
@@ -147,7 +151,7 @@ func (c *Client) convertToResult(domain string, resp *APIResponse) *types.Lookup
 
 	return &types.LookupResult{
 		Domain:    domain,
-		Available: false,
+		Available: resp.ParsedData != nil && resp.ParsedData.IsAvailable != nil && *resp.ParsedData.IsAvailable,
 		Method:    "whois",
 		Parsed:    parsed,
 		Raw:       resp.RawData,
