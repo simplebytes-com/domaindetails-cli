@@ -13,3 +13,7 @@
 ## 2026-12-12
 
 - Honor WHOIS availability and reject inconclusive responses.
+
+## 2026-12-12
+
+- Test WHOIS decoding against shared lookup fixtures.
