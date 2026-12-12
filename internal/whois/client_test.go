@@ -18,7 +18,11 @@ func TestAvailability(t *testing.T) {
 		{`{"parsedData":{"isAvailable":false}}`, false, false},
 		{`{"parsedData":{}}`, false, true},
 	} {
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, tc.body) }))
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if _, err := io.WriteString(w, tc.body); err != nil {
+				t.Error(err)
+			}
+		}))
 		client := NewClient(false)
 		client.baseURL = server.URL
 		got, err := client.Lookup("example.test")
@@ -46,7 +50,9 @@ func TestDomainContract(t *testing.T) {
 	}
 	for _, example := range contract.Examples {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			json.NewEncoder(w).Encode(map[string]any{"parsedData": example.ParsedData})
+			if err := json.NewEncoder(w).Encode(map[string]any{"parsedData": example.ParsedData}); err != nil {
+				t.Error(err)
+			}
 		}))
 		client := NewClient(false)
 		client.baseURL = server.URL

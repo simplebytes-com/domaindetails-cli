@@ -106,8 +106,7 @@ func (c *Client) Lookup(domain string) (*types.LookupResult, error) {
 		var errResp struct {
 			Error string `json:"error"`
 		}
-		json.Unmarshal(body, &errResp)
-		if errResp.Error != "" {
+		if json.Unmarshal(body, &errResp) == nil && errResp.Error != "" {
 			return nil, fmt.Errorf("API error: %s", errResp.Error)
 		}
 		return nil, fmt.Errorf("API returned status %d", resp.StatusCode)

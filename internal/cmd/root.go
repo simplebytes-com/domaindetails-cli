@@ -10,8 +10,6 @@ import (
 var (
 	// Version info set by main
 	versionStr string
-	commitStr  string
-	dateStr    string
 
 	// Global flags
 	jsonOutput bool
@@ -22,8 +20,6 @@ var (
 // SetVersionInfo sets version information from build
 func SetVersionInfo(version, commit, date string) {
 	versionStr = version
-	commitStr = commit
-	dateStr = date
 	rootCmd.Version = version
 	rootCmd.SetVersionTemplate(fmt.Sprintf("domaindetails %s (commit: %s, built: %s)\n", version, commit, date))
 }
