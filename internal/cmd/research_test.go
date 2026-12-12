@@ -2,8 +2,13 @@ package cmd
 
 import (
 	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"testing"
+
+	"github.com/spf13/cobra"
 )
 
 func TestMarketContract(t *testing.T) {
@@ -56,5 +61,50 @@ func TestAccountPath(t *testing.T) {
 		if _, err := researchDomain(bad); err == nil {
 			t.Error(bad)
 		}
+	}
+}
+
+func TestFetchResearchTransport(t *testing.T) {
+	for _, tc := range []struct {
+		contentType, body string
+		wantErr           bool
+	}{
+		{"application/json", `{"id":1,"result":"ok"}`, false},
+		{"text/event-stream; charset=utf-8", ": ping\r\n\r\ndata: {\"method\":\"progress\"}\n\ndata: {\"id\":2,\"result\":\"other\"}\n\nevent: message\r\ndata: {\"id\":1,\r\ndata:\"result\":\"ok\"}\r\n\r\n", false},
+		{"text/event-stream", "data: {\"id\":2,\"result\":\"wrong\"}\n\n", true},
+		{"text/event-stream", "data: {\"id\":1,\"result\":\"truncated\"}", true},
+	} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", tc.contentType)
+			if _, err := io.WriteString(w, tc.body); err != nil {
+				t.Error(err)
+			}
+		}))
+		req, err := http.NewRequest(http.MethodPost, server.URL, nil)
+		if err != nil {
+			server.Close()
+			t.Fatal(err)
+		}
+		var got struct {
+			ID     int
+			Result string
+		}
+		err = fetchResearch(req, &got)
+		server.Close()
+		if (err != nil) != tc.wantErr || (!tc.wantErr && (got.ID != 1 || got.Result != "ok")) {
+			t.Errorf("%s: %+v %v", tc.body, got, err)
+		}
+	}
+}
+
+type failedWriter struct{}
+
+func (failedWriter) Write([]byte) (int, error) { return 0, io.ErrClosedPipe }
+
+func TestAvailabilityTextWriteError(t *testing.T) {
+	cmd := &cobra.Command{}
+	cmd.SetOut(failedWriter{})
+	if err := writeAvailability(cmd, []availability{{Domain: "example.test"}}); err != io.ErrClosedPipe {
+		t.Fatalf("expected write error, got %v", err)
 	}
 }

@@ -1,10 +1,12 @@
 package cmd
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
+	"mime"
 	"net"
 	"net/http"
 	"os"
@@ -77,6 +79,10 @@ func runAvailability(cmd *cobra.Command, args []string) error {
 			rows[i].Available = &data.Available
 		}
 	}
+	return writeAvailability(cmd, rows)
+}
+
+func writeAvailability(cmd *cobra.Command, rows []availability) error {
 	if jsonOutput {
 		return printJSON(cmd, rows)
 	}
@@ -88,7 +94,9 @@ func runAvailability(cmd *cobra.Command, args []string) error {
 				status = "no registration found"
 			}
 		}
-		fmt.Fprintf(cmd.OutOrStdout(), "%s\t%s\t%s\n", row.Domain, status, row.Method)
+		if _, err := fmt.Fprintf(cmd.OutOrStdout(), "%s\t%s\t%s\n", row.Domain, status, row.Method); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -104,7 +112,47 @@ func fetchResearch(req *http.Request, result any) error {
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("Domain Details returned HTTP %d", resp.StatusCode)
 	}
-	return json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(result)
+	body := io.LimitReader(resp.Body, maxResearchSize)
+	mediaType, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
+	if mediaType == "text/event-stream" && req.Method == http.MethodPost {
+		return decodeMarketStream(body, result)
+	}
+	return json.NewDecoder(body).Decode(result)
+}
+
+const maxResearchSize = 4 << 20
+
+// MCP can interleave progress notifications and unrelated messages with the
+// requested result. Stop at our response even if the stream remains open.
+func decodeMarketStream(body io.Reader, result any) error {
+	scanner := bufio.NewScanner(body)
+	scanner.Buffer(nil, maxResearchSize)
+	var data bytes.Buffer
+	for scanner.Scan() {
+		line := scanner.Text()
+		if line != "" {
+			if value, ok := strings.CutPrefix(line, "data:"); ok {
+				data.WriteString(strings.TrimPrefix(value, " "))
+				data.WriteByte('\n')
+			}
+			continue
+		}
+		if data.Len() == 0 {
+			continue
+		}
+		var msg struct {
+			ID            json.RawMessage
+			Result, Error json.RawMessage
+		}
+		if json.Unmarshal(data.Bytes(), &msg) == nil && string(msg.ID) == "1" && (msg.Result != nil || msg.Error != nil) {
+			return json.Unmarshal(data.Bytes(), result)
+		}
+		data.Reset()
+	}
+	if err := scanner.Err(); err != nil {
+		return err
+	}
+	return fmt.Errorf("marketplace stream ended before the requested response")
 }
 
 type listing struct {

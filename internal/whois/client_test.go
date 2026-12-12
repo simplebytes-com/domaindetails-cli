@@ -17,6 +17,9 @@ func TestAvailability(t *testing.T) {
 		{`{"parsedData":{"isAvailable":true}}`, true, false},
 		{`{"parsedData":{"isAvailable":false}}`, false, false},
 		{`{"parsedData":{}}`, false, true},
+		{`{"parsedData":{"domainName":"example.test"}}`, false, true},
+		{`{"parsedData":{"domainName":"example.test","registrar":" "}}`, false, true},
+		{`{"parsedData":{"registrar":"Example Registrar"}}`, false, false},
 	} {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if _, err := io.WriteString(w, tc.body); err != nil {

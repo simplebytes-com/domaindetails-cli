@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Read streamed MCP marketplace replies, preserve unknown availability for name-only WHOIS results, and report failed text writes.
+
 - Add bulk registration checks, marketplace price comparison by currency and read-only account monitoring commands.
 
 - Add a rendered Cyclist.com historical-domain analysis report with timeline, development assessment, historical contacts, evidence links, and methodology caveats.

@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/simplebytes-com/domaindetails-cli/internal/types"
@@ -123,7 +124,7 @@ func (c *Client) Lookup(domain string) (*types.LookupResult, error) {
 	}
 
 	// Convert to common result format
-	if apiResp.ParsedData == nil || (apiResp.ParsedData.IsAvailable == nil && apiResp.ParsedData.DomainName == "" && apiResp.ParsedData.Registrar == "") {
+	if apiResp.ParsedData == nil || (apiResp.ParsedData.IsAvailable == nil && strings.TrimSpace(apiResp.ParsedData.Registrar) == "") {
 		return nil, fmt.Errorf("WHOIS availability unknown for %s", domain)
 	}
 	result := c.convertToResult(domain, &apiResp)
