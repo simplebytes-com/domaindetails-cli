@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 - 2026-12-14
 
 - Report an HTTP 404 from the WHOIS API as unknown. It was reported as an unregistered domain, although the API answers unregistered names with HTTP 200, so a missing route would have marked every name as free.
 - Accept CR-only line endings and a leading byte order mark in streamed marketplace replies.
