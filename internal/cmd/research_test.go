@@ -163,3 +163,14 @@ func TestMarketStreamLineEndings(t *testing.T) {
 		t.Error("decoder waited for more data after a CR-terminated response")
 	}
 }
+
+func TestDirectSaleStaysSeparate(t *testing.T) {
+	var data marketData
+	if err := json.Unmarshal([]byte(`{"directSale":{"status":"advertised","prices":[{"currency":"USD","amount":"123.00"}]},"listings":[]}`), &data); err != nil {
+		t.Fatal(err)
+	}
+	data.compare()
+	if data.DirectSale.Prices[0].Amount != "123.00" || len(data.Fixed) != 0 || data.Found != nil {
+		t.Fatal(data)
+	}
+}

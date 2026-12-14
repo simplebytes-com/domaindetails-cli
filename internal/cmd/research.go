@@ -203,7 +203,16 @@ type listing struct {
 	URL         string   `json:"url"`
 }
 
+type dnsSale struct {
+	Status string `json:"status"`
+	Prices []struct {
+		Currency string `json:"currency"`
+		Amount   string `json:"amount"`
+	} `json:"prices"`
+}
+
 type marketData struct {
+	DirectSale  *dnsSale             `json:"directSale,omitempty"`
 	Domain      string               `json:"domain"`
 	Found       *bool                `json:"found"`
 	Coverage    string               `json:"coverageStatus"`

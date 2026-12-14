@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased · 2026-12-14
+
+- Preserve optional RFC 10023 directSale data in marketplace JSON without mixing DNS asking prices into fixed-price comparisons.
+
 ## 1.1.0 - 2026-12-14
 
 - Report an HTTP 404 from the WHOIS API as unknown. It was reported as an unregistered domain, although the API answers unregistered names with HTTP 200, so a missing route would have marked every name as free.
