@@ -1,0 +1,142 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Domain Details lookup evidence v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "domain",
+    "available",
+    "method",
+    "parsedData",
+    "dnssec",
+    "registration",
+    "renewal",
+    "marketplace"
+  ],
+  "properties": {
+    "domain": {
+      "type": "string",
+      "minLength": 1
+    },
+    "available": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "method": {
+      "enum": [
+        "whois",
+        "rdap"
+      ]
+    },
+    "parsedData": {
+      "type": "object",
+      "properties": {
+        "isAvailable": {
+          "type": "boolean"
+        },
+        "registrar": {
+          "type": "string"
+        },
+        "creationDate": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "dnssec": {
+      "enum": [
+        "active",
+        "inactive",
+        "unknown"
+      ]
+    },
+    "registration": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "renewal": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "marketplace": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    }
+  },
+  "examples": [
+    {
+      "domain": "available.test",
+      "available": true,
+      "method": "whois",
+      "parsedData": {
+        "isAvailable": true
+      },
+      "dnssec": "unknown",
+      "registration": 100,
+      "renewal": null,
+      "marketplace": null
+    },
+    {
+      "domain": "registered.test",
+      "available": false,
+      "method": "whois",
+      "parsedData": {
+        "domainName": "registered.test",
+        "isAvailable": false,
+        "registrar": "Example Registrar",
+        "creationDate": "2020-06-01T00:00:00Z",
+        "dnssec": "signedDelegation"
+      },
+      "dnssec": "active",
+      "registration": null,
+      "renewal": null,
+      "marketplace": true
+    },
+    {
+      "domain": "unknown.test",
+      "available": null,
+      "method": "whois",
+      "parsedData": {},
+      "dnssec": "unknown",
+      "registration": null,
+      "renewal": null,
+      "marketplace": null
+    },
+    {
+      "domain": "unsigned.test",
+      "available": false,
+      "method": "rdap",
+      "parsedData": {
+        "isAvailable": false,
+        "domainName": "unsigned.test",
+        "dnssec": "unsigned"
+      },
+      "dnssec": "inactive",
+      "registration": null,
+      "renewal": null,
+      "marketplace": false
+    },
+    {
+      "domain": "premium.test",
+      "available": true,
+      "method": "whois",
+      "parsedData": {
+        "isAvailable": true
+      },
+      "dnssec": "unknown",
+      "registration": null,
+      "renewal": 99,
+      "marketplace": null
+    }
+  ]
+}
