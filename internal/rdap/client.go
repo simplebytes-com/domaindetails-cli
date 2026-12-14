@@ -17,6 +17,9 @@ const (
 	// RequestTimeout is the timeout for RDAP requests
 	RequestTimeout = 10 * time.Second
 
+	// MaxResponseBytes bounds how much of a registry response is read
+	MaxResponseBytes = 4 << 20
+
 	// UserAgent identifies the CLI to RDAP servers
 	UserAgent = "domaindetails-cli/1.0 (https://domaindetails.com)"
 )
@@ -41,21 +44,21 @@ func NewClient(verbose bool) *Client {
 
 // RDAPResponse represents the raw RDAP response
 type RDAPResponse struct {
-	ObjectClassName string            `json:"objectClassName"`
-	LDHName         string            `json:"ldhName"`
-	UnicodeName     string            `json:"unicodeName,omitempty"`
-	Handle          string            `json:"handle,omitempty"`
-	Status          []string          `json:"status,omitempty"`
-	Events          []RDAPEvent       `json:"events,omitempty"`
-	Entities        []RDAPEntity      `json:"entities,omitempty"`
-	Nameservers     []RDAPNameserver  `json:"nameservers,omitempty"`
-	SecureDNS       *RDAPSecureDNS    `json:"secureDNS,omitempty"`
-	Links           []RDAPLink        `json:"links,omitempty"`
-	Remarks         []RDAPRemark      `json:"remarks,omitempty"`
-	Port43          string            `json:"port43,omitempty"`
-	ErrorCode       int               `json:"errorCode,omitempty"`
-	Title           string            `json:"title,omitempty"`
-	Description     []string          `json:"description,omitempty"`
+	ObjectClassName string           `json:"objectClassName"`
+	LDHName         string           `json:"ldhName"`
+	UnicodeName     string           `json:"unicodeName,omitempty"`
+	Handle          string           `json:"handle,omitempty"`
+	Status          []string         `json:"status,omitempty"`
+	Events          []RDAPEvent      `json:"events,omitempty"`
+	Entities        []RDAPEntity     `json:"entities,omitempty"`
+	Nameservers     []RDAPNameserver `json:"nameservers,omitempty"`
+	SecureDNS       *RDAPSecureDNS   `json:"secureDNS,omitempty"`
+	Links           []RDAPLink       `json:"links,omitempty"`
+	Remarks         []RDAPRemark     `json:"remarks,omitempty"`
+	Port43          string           `json:"port43,omitempty"`
+	ErrorCode       int              `json:"errorCode,omitempty"`
+	Title           string           `json:"title,omitempty"`
+	Description     []string         `json:"description,omitempty"`
 }
 
 // RDAPEvent represents an RDAP event
@@ -138,9 +141,12 @@ func (c *Client) Lookup(domain string) (*types.LookupResult, error) {
 	}
 	defer resp.Body.Close()
 
-	body, err := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(io.LimitReader(resp.Body, MaxResponseBytes+1))
 	if err != nil {
 		return nil, fmt.Errorf("failed to read response: %v", err)
+	}
+	if len(body) > MaxResponseBytes {
+		return nil, fmt.Errorf("RDAP response exceeds %d bytes", MaxResponseBytes)
 	}
 
 	// Check for errors

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -68,5 +69,37 @@ func TestDomainContract(t *testing.T) {
 		} else if err != nil || got.Available != *example.Available {
 			t.Errorf("%s: %v %v", example.Domain, got, err)
 		}
+	}
+}
+
+// A missing route, a redirect or an oversized body says nothing about the
+// domain, so none of them may be reported as an available name.
+func TestTransportFailuresStayUnknown(t *testing.T) {
+	var target *httptest.Server
+	target = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Query().Get("domain") {
+		case "missing-route.test":
+			http.NotFound(w, r)
+		case "redirect.test":
+			http.Redirect(w, r, target.URL+"/api/whois?domain=available.test", http.StatusFound)
+		case "available.test":
+			_, _ = io.WriteString(w, `{"parsedData":{"isAvailable":true}}`)
+		case "huge.test":
+			_, _ = io.WriteString(w, `{"parsedData":{"isAvailable":true},"rawData":"`+strings.Repeat("a", MaxResponseBytes)+`"}`)
+		case "error.test":
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = io.WriteString(w, `{"error":"upstream timeout"}`)
+		}
+	}))
+	defer target.Close()
+	client := NewClient(false)
+	client.baseURL = target.URL
+	for _, domain := range []string{"missing-route.test", "redirect.test", "huge.test", "error.test"} {
+		if got, err := client.Lookup(domain); err == nil {
+			t.Errorf("%s: expected an error, got %+v", domain, got)
+		}
+	}
+	if got, err := client.Lookup("available.test"); err != nil || !got.Available {
+		t.Errorf("control lookup failed: %+v %v", got, err)
 	}
 }

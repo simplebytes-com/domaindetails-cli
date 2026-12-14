@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Report an HTTP 404 from the WHOIS API as unknown. It was reported as an unregistered domain, although the API answers unregistered names with HTTP 200, so a missing route would have marked every name as free.
+- Limit RDAP, WHOIS API and IANA bootstrap responses to a fixed size, refuse redirects from the WHOIS API and add a timeout to the bootstrap download.
+
 - Read streamed MCP marketplace replies, preserve unknown availability for name-only WHOIS results, and report failed text writes.
 
 - Add bulk registration checks, marketplace price comparison by currency and read-only account monitoring commands.

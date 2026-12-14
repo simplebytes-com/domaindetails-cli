@@ -20,6 +20,9 @@ const (
 	// RequestTimeout is the timeout for WHOIS requests
 	RequestTimeout = 15 * time.Second
 
+	// MaxResponseBytes bounds how much of an API response is read
+	MaxResponseBytes = 4 << 20
+
 	// UserAgent identifies the CLI to the API
 	UserAgent = "domaindetails-cli/1.0 (https://domaindetails.com)"
 )
@@ -59,6 +62,8 @@ func NewClient(verbose bool) *Client {
 		verbose: verbose,
 		client: &http.Client{
 			Timeout: RequestTimeout,
+			// The API answers directly. A redirect is treated as a failure.
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
 		baseURL: APIBaseURL,
 	}
@@ -88,19 +93,18 @@ func (c *Client) Lookup(domain string) (*types.LookupResult, error) {
 	}
 	defer resp.Body.Close()
 
-	body, err := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(io.LimitReader(resp.Body, MaxResponseBytes+1))
 	if err != nil {
 		return nil, fmt.Errorf("failed to read response: %v", err)
 	}
+	if len(body) > MaxResponseBytes {
+		return nil, fmt.Errorf("WHOIS API response exceeds %d bytes", MaxResponseBytes)
+	}
 
-	// Check for errors
+	// The API reports an unregistered domain as HTTP 200 with isAvailable.
+	// A 404 means the route is missing, which says nothing about the domain.
 	if resp.StatusCode == 404 {
-		return &types.LookupResult{
-			Domain:    domain,
-			Available: true,
-			Method:    "whois",
-			Message:   "Domain not found",
-		}, nil
+		return nil, fmt.Errorf("WHOIS availability unknown for %s: API returned status 404", domain)
 	}
 
 	if resp.StatusCode != 200 {

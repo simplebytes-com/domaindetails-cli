@@ -159,7 +159,8 @@ func (c *Cache) Update() error {
 	}
 
 	// Fetch from IANA
-	resp, err := http.Get(IANABootstrapURL)
+	client := &http.Client{Timeout: 30 * time.Second}
+	resp, err := client.Get(IANABootstrapURL)
 	if err != nil {
 		return fmt.Errorf("failed to fetch bootstrap data: %v", err)
 	}
@@ -169,9 +170,13 @@ func (c *Cache) Update() error {
 		return fmt.Errorf("IANA returned status %d", resp.StatusCode)
 	}
 
-	body, err := io.ReadAll(resp.Body)
+	const maxBootstrapBytes = 8 << 20
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBootstrapBytes+1))
 	if err != nil {
 		return fmt.Errorf("failed to read response: %v", err)
+	}
+	if len(body) > maxBootstrapBytes {
+		return fmt.Errorf("IANA bootstrap data exceeds %d bytes", maxBootstrapBytes)
 	}
 
 	// Parse to validate and count TLDs
