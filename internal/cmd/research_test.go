@@ -6,7 +6,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
+	"testing/iotest"
+	"time"
 
 	"github.com/spf13/cobra"
 )
@@ -106,5 +109,57 @@ func TestAvailabilityTextWriteError(t *testing.T) {
 	cmd.SetOut(failedWriter{})
 	if err := writeAvailability(cmd, []availability{{Domain: "example.test"}}); err != io.ErrClosedPipe {
 		t.Fatalf("expected write error, got %v", err)
+	}
+}
+
+// SSE allows CR, LF or CRLF line endings and one leading byte order mark.
+// The requested response must be found in every form, including when a lone
+// CR is the last byte delivered on a stream that stays open.
+func TestMarketStreamLineEndings(t *testing.T) {
+	const want = `{"jsonrpc":"2.0","id":1,"result":{"ok":true}}`
+	const noise = `{"jsonrpc":"2.0","method":"notifications/progress"}`
+	for _, eol := range []string{"\n", "\r\n", "\r"} {
+		for _, bom := range []string{"", "\uFEFF"} {
+			stream := bom + ": ping" + eol + eol + "event: message" + eol + "data: " + noise + eol + eol +
+				"event: message" + eol + "data:" + want + eol + eol
+			var msg struct {
+				ID     int
+				Result struct{ OK bool }
+			}
+			if err := decodeMarketStream(strings.NewReader(stream), &msg); err != nil || msg.ID != 1 || !msg.Result.OK {
+				t.Errorf("eol %q bom %q: %+v %v", eol, bom, msg, err)
+			}
+			// One byte per read exercises every split position.
+			msg.ID, msg.Result.OK = 0, false
+			if err := decodeMarketStream(iotest.OneByteReader(strings.NewReader(stream)), &msg); err != nil || msg.ID != 1 || !msg.Result.OK {
+				t.Errorf("one byte reads, eol %q bom %q: %+v %v", eol, bom, msg, err)
+			}
+		}
+	}
+	// A response without its closing blank line is not dispatched.
+	var msg struct{ ID int }
+	if err := decodeMarketStream(strings.NewReader("data: "+want+"\r"), &msg); err == nil {
+		t.Error("an unterminated event must not be accepted")
+	}
+	// The stream stays open after the response: decoding must return anyway.
+	reader, writer := io.Pipe()
+	defer writer.Close()
+	go func() { _, _ = io.WriteString(writer, "data: "+want+"\r\r") }()
+	done := make(chan error, 1)
+	go func() {
+		var open struct{ ID int }
+		err := decodeMarketStream(reader, &open)
+		if err == nil && open.ID != 1 {
+			err = io.ErrUnexpectedEOF
+		}
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Error(err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Error("decoder waited for more data after a CR-terminated response")
 	}
 }

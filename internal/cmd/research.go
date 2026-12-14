@@ -127,9 +127,16 @@ const maxResearchSize = 4 << 20
 func decodeMarketStream(body io.Reader, result any) error {
 	scanner := bufio.NewScanner(body)
 	scanner.Buffer(nil, maxResearchSize)
+	scanner.Split(sseLines())
 	var data bytes.Buffer
+	first := true
 	for scanner.Scan() {
 		line := scanner.Text()
+		if first {
+			// SSE allows one byte order mark at the start of the stream.
+			line = strings.TrimPrefix(line, "\uFEFF")
+			first = false
+		}
 		if line != "" {
 			if value, ok := strings.CutPrefix(line, "data:"); ok {
 				data.WriteString(strings.TrimPrefix(value, " "))
@@ -153,6 +160,39 @@ func decodeMarketStream(body io.Reader, result any) error {
 		return err
 	}
 	return fmt.Errorf("marketplace stream ended before the requested response")
+}
+
+// sseLines splits on CR, LF or CRLF, the three line endings SSE allows.
+// A CR at the end of the buffered data ends its line at once, so a response
+// on a stream that stays open is not held back waiting for a possible LF.
+func sseLines() bufio.SplitFunc {
+	skipLF := false
+	return func(data []byte, atEOF bool) (int, []byte, error) {
+		start := 0
+		if skipLF && len(data) > 0 {
+			if data[0] == '\n' {
+				start = 1
+			}
+			skipLF = false
+		}
+		if i := bytes.IndexAny(data[start:], "\r\n"); i >= 0 {
+			end := start + i
+			if data[end] == '\r' {
+				if end+1 < len(data) && data[end+1] == '\n' {
+					return end + 2, data[start:end], nil
+				}
+				skipLF = end+1 == len(data)
+			}
+			return end + 1, data[start:end], nil
+		}
+		if atEOF && len(data) > start {
+			return len(data), data[start:], nil
+		}
+		if start > 0 {
+			return start, nil, nil
+		}
+		return 0, nil, nil
+	}
 }
 
 type listing struct {
